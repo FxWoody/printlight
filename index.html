@@ -76,10 +76,15 @@
     <button id="connect" class="primary">Connect</button>
   </header>
 
-  <p id="unsupported" class="note error" hidden>
-    This browser can't use Bluetooth. On Android use Chrome. On iPhone use the free
-    Bluefy browser from the App Store.
-  </p>
+  <section id="unsupported" class="card" hidden>
+    <p class="note error">This browser can't use Bluetooth.</p>
+    <p class="note">
+      <strong>iPhone:</strong> install the free <strong>Bluefy</strong> browser from the
+      App Store, then copy this link and paste it into Bluefy.<br>
+      <strong>Android:</strong> open this link in Chrome.
+    </p>
+    <button id="copy-link" class="primary">Copy link</button>
+  </section>
 
   <div id="controls" class="stack" hidden>
       <div id="zones" class="segmented" role="tablist">
@@ -322,6 +327,15 @@ $('ord').onchange = (e) => send({ ord: +e.target.value });
 if (!navigator.bluetooth) {
   $('unsupported').hidden = false;
   $('connect').disabled = true;
+  $('copy-link').onclick = async () => {
+    const url = location.origin + location.pathname;
+    try {
+      await navigator.clipboard.writeText(url);
+      $('copy-link').textContent = 'Copied! Now paste it in Bluefy';
+    } catch {
+      prompt('Copy this link:', url);
+    }
+  };
 }
 </script>
 </body>
