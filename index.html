@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>PrintLight</title>
+<style>
+  :root {
+    --bg: #111214; --card: #1b1d21; --line: #2a2d33; --text: #eceef1;
+    --muted: #8b9099; --accent: #ff8a2a; --accent-text: #1a1206; --danger: #ff5a5a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px 32px;
+  }
+  main, .stack { max-width: 480px; margin: 0 auto; display: grid; gap: 14px; width: 100%; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .status { font-size: 13px; color: var(--muted); }
+  .status.ok { color: #6fdc8c; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  label, .label { font-size: 14px; color: var(--muted); }
+  button {
+    font: inherit; border: 0; border-radius: 10px; padding: 12px 16px; cursor: pointer;
+    background: var(--line); color: var(--text);
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+  input[type=color] {
+    width: 100%; height: 48px; border: 1px solid var(--line); border-radius: 10px;
+    background: none; padding: 2px; cursor: pointer;
+  }
+  input[type=number], select {
+    font: inherit; width: 120px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  .colours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .colours div.off { opacity: .4; }
+  .colours div { display: grid; gap: 6px; }
+  .effects { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .effects button { padding: 12px 8px; font-size: 15px; }
+  .effects button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .switch { position: relative; width: 56px; height: 32px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 16px; background: var(--line); transition: background .15s; }
+  .switch span::after {
+    content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--text); transition: transform .15s;
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(24px); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  details[open] summary { margin-bottom: 14px; }
+  details .card { padding: 0; border: 0; }
+  .note { font-size: 14px; color: var(--muted); margin: 0; }
+  .error { color: var(--danger); }
+  #controls[hidden], .per-strip[hidden] { display: none; }
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .segmented button { background: none; padding: 10px 8px; }
+  .segmented button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>PrintLight</h1>
+      <div id="status" class="status">Not connected</div>
+    </div>
+    <button id="connect" class="primary">Connect</button>
+  </header>
+
+  <p id="unsupported" class="note error" hidden>
+    This browser can't use Bluetooth. On Android use Chrome. On iPhone use the free
+    Bluefy browser from the App Store.
+  </p>
+
+  <div id="controls" class="stack" hidden>
+      <div id="zones" class="segmented" role="tablist">
+        <button data-zone="0">LED 1</button>
+        <button data-zone="1">LED 2</button>
+        <button data-zone="both">Both</button>
+      </div>
+
+      <section class="card">
+        <div class="row">
+          <span>Power</span>
+          <label class="switch"><input id="on" type="checkbox"><span></span></label>
+        </div>
+        <div>
+          <label for="bri">Brightness</label>
+          <input id="bri" type="range" min="1" max="255">
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="colours">
+          <div><label for="c1">Colour 1</label><input id="c1" type="color"></div>
+          <div><label for="c2">Colour 2</label><input id="c2" type="color"></div>
+          <div><label for="c3">Colour 3</label><input id="c3" type="color"></div>
+        </div>
+        <div class="row">
+          <span>Use colour 3</span>
+          <label class="switch"><input id="u3" type="checkbox"><span></span></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <span class="label">Effect</span>
+        <div id="effects" class="effects"></div>
+        <div>
+          <label for="sp">Speed</label>
+          <input id="sp" type="range" min="0" max="255">
+        </div>
+        <div id="am-row">
+          <label id="am-label" for="am">Amount</label>
+          <input id="am" type="range" min="0" max="255">
+        </div>
+        <div id="sz-row">
+          <label id="sz-label" for="sz">Size</label>
+          <input id="sz" type="range" min="0" max="255">
+        </div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary>Strip setup</summary>
+          <div class="card">
+            <p id="per-strip-note" class="note" hidden>Choose LED 1 or LED 2 to set its number of LEDs and colour order.</p>
+            <div class="row per-strip"><label for="n">Number of LEDs</label><input id="n" type="number" min="1" max="1000"></div>
+            <div class="row"><label for="ma">Power limit (both sets, fixed)</label><span id="ma"></span></div>
+            <div class="row per-strip">
+              <label for="ord">Colour order</label>
+              <select id="ord">
+                <option value="0">RGB</option><option value="1">RBG</option><option value="2">GRB</option>
+                <option value="3">GBR</option><option value="4">BRG</option><option value="5">BGR</option>
+              </select>
+            </div>
+            <p class="note">If red shows as green, change the colour order.</p>
+          </div>
+        </details>
+      </section>
+  </div>
+</main>
+
+<script>
+// Must match SERVICE_UUID / STATE_UUID in the firmware's src/main.cpp.
+const SERVICE = '6e3a1000-8b2c-4f1e-9a57-3c0d2b7f4a10';
+const STATE = '6e3a1001-8b2c-4f1e-9a57-3c0d2b7f4a10';
+const EFFECTS = ['Solid', 'Gradient', 'Breathe', 'Rainbow', 'Chase', 'Sparkle', 'Fire', 'Colour cycle',
+  'Comet', 'Scanner', 'Waves', 'Comets', 'Blink'];
+// What the Amount (am) and Size (sz) sliders mean for each effect, by index.
+// Effects missing a key don't use that slider, so it is hidden.
+const KNOBS = {
+  3: { am: 'Rainbows' },
+  4: { am: 'Runners', sz: 'Runner width' },
+  5: { am: 'How many', sz: 'Sparkle size' },
+  6: { am: 'Sparks', sz: 'Flame base' },
+  8: { sz: 'Tail length' },
+  9: { sz: 'Tail length' },
+  10: { am: 'Waves' },
+  11: { am: 'Comets', sz: 'Tail length' },
+  12: { am: 'How many', sz: 'Group size' },
+};
+
+const $ = (id) => document.getElementById(id);
+// state mirrors the firmware: { ma, zones: [zone0, zone1] }. zone is which
+// set the controls act on: 0, 1, or 'both'.
+let device, characteristic, state = { zones: [] }, zone = 0;
+const shown = () => state.zones[zone === 'both' ? 0 : zone];
+
+// Only one GATT operation may run at a time, so changes are merged into one
+// pending object per target and sent whenever the previous write has finished.
+let pending = {}, writing = false;
+function send(change) {
+  const targets = zone === 'both' ? [0, 1] : [zone];
+  for (const t of targets) Object.assign(state.zones[t], change);
+  Object.assign((pending[zone] ??= {}), change);
+  flush();
+}
+
+async function flush() {
+  if (writing || !characteristic) return;
+  writing = true;
+  try {
+    while (Object.keys(pending).length) {
+      const [target, change] = Object.entries(pending)[0];
+      delete pending[target];
+      const body = target === '0' || target === '1' ? { z: +target, ...change } : change;
+      const data = new TextEncoder().encode(JSON.stringify(body));
+      if (characteristic.writeValueWithResponse) await characteristic.writeValueWithResponse(data);
+      else await characteristic.writeValue(data);
+    }
+  } catch (e) {
+    setStatus('Send failed: ' + e.message, false);
+  } finally {
+    writing = false;
+  }
+}
+
+const toHex = ([r, g, b]) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+const fromHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+function setStatus(text, ok) {
+  $('status').textContent = text;
+  $('status').className = 'status' + (ok ? ' ok' : '');
+}
+
+function showState() {
+  const z = shown();
+  $('on').checked = z.on;
+  $('bri').value = z.bri;
+  $('c1').value = toHex(z.c1);
+  $('c2').value = toHex(z.c2);
+  $('c3').value = toHex(z.c3);
+  $('u3').checked = z.u3;
+  $('c3').parentElement.classList.toggle('off', !z.u3);
+  $('sp').value = z.sp;
+  $('n').value = z.n;
+  $('ma').textContent = state.ma + ' mA';
+  $('ord').value = z.ord;
+  [...$('effects').children].forEach((b, i) => b.classList.toggle('on', i === z.fx));
+  const knobs = KNOBS[z.fx] || {};
+  $('am').value = z.am;
+  $('sz').value = z.sz;
+  $('am-label').textContent = knobs.am || '';
+  $('sz-label').textContent = knobs.sz || '';
+  $('am-row').hidden = !knobs.am;
+  $('sz-row').hidden = !knobs.sz;
+  [...$('zones').children].forEach((b) => b.classList.toggle('on', b.dataset.zone === String(zone)));
+  // Strip length and colour order belong to one physical strip, never both at once.
+  document.querySelectorAll('.per-strip').forEach((el) => (el.hidden = zone === 'both'));
+  $('per-strip-note').hidden = zone !== 'both';
+}
+
+[...$('zones').children].forEach((b) => {
+  b.onclick = () => {
+    zone = b.dataset.zone === 'both' ? 'both' : +b.dataset.zone;
+    showState();
+  };
+});
+
+async function connect() {
+  try {
+    setStatus('Choosing device…', false);
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    await openConnection();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') setStatus(e.message, false);
+    else setStatus('Not connected', false);
+  }
+}
+
+async function openConnection() {
+  setStatus('Connecting…', false);
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  characteristic = await service.getCharacteristic(STATE);
+  state = JSON.parse(new TextDecoder().decode(await characteristic.readValue()));
+  if (!Array.isArray(state.zones) || state.zones.length < 2) {
+    const d = device;
+    device = null;  // stops onDisconnected from retrying
+    d.gatt.disconnect();
+    throw new Error('The board runs an older PrintLight firmware than this app. Re-upload the firmware.');
+  }
+  showState();
+  $('controls').hidden = false;
+  $('connect').textContent = 'Disconnect';
+  setStatus('Connected to ' + (device.name || 'PrintLight'), true);
+}
+
+async function onDisconnected() {
+  characteristic = null;
+  $('connect').textContent = 'Connect';
+  if (!device) return;  // the user disconnected on purpose
+  setStatus('Connection lost, reconnecting…', false);
+  for (let i = 0; i < 3 && device; i++) {
+    try { await openConnection(); return; } catch { await new Promise((r) => setTimeout(r, 1500)); }
+  }
+  setStatus('Not connected', false);
+  $('controls').hidden = true;
+}
+
+$('connect').onclick = () => {
+  if (characteristic && device) {
+    const d = device;
+    device = null;
+    d.gatt.disconnect();
+    $('controls').hidden = true;
+    setStatus('Not connected', false);
+  } else {
+    connect();
+  }
+};
+
+EFFECTS.forEach((name, i) => {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { send({ fx: i }); showState(); };
+  $('effects').appendChild(b);
+});
+
+$('on').onchange = (e) => send({ on: e.target.checked });
+$('bri').oninput = (e) => send({ bri: +e.target.value });
+$('sp').oninput = (e) => send({ sp: +e.target.value });
+$('am').oninput = (e) => send({ am: +e.target.value });
+$('sz').oninput = (e) => send({ sz: +e.target.value });
+$('c1').oninput = (e) => send({ c1: fromHex(e.target.value) });
+$('c2').oninput = (e) => send({ c2: fromHex(e.target.value) });
+$('c3').oninput = (e) => { send({ c3: fromHex(e.target.value), u3: true }); showState(); };
+$('u3').onchange = (e) => { send({ u3: e.target.checked }); showState(); };
+$('n').onchange = (e) => send({ n: Math.max(1, Math.min(1000, +e.target.value || 1)) });
+$('ord').onchange = (e) => send({ ord: +e.target.value });
+
+if (!navigator.bluetooth) {
+  $('unsupported').hidden = false;
+  $('connect').disabled = true;
+}
+</script>
+</body>
+</html>
