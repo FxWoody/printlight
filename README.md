@@ -1,6 +1,6 @@
-# PrintLight
+# StarWars-The Frame
 
-Bluetooth remote for the PrintLight LED print.
+Bluetooth remote for the StarWars-The Frame LED print.
 
 <img src="qr.png" alt="QR code for https://fxwoody.github.io/printlight/" width="240">
 
